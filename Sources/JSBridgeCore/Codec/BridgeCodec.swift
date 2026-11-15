@@ -11,6 +11,14 @@ public struct BridgeCodec: Sendable {
     public let valueDecoder: BridgeValueDecoder
     public let valueEncoder: BridgeValueEncoder
 
+    /// The runtime configuration this codec was handed with (executors, execution check). Generated adapters
+    /// read it, for example to find the I/O executor. The runtime sets it; it is ``BridgeConfiguration/default``
+    /// for a codec used on its own.
+    public internal(set) var configuration: BridgeConfiguration = .default
+
+    /// The once-per-type state of the optional default-execution check, set by the runtime when configured.
+    var executionCheck: ImplicitExecutionCheck?
+
     public init() {
         self.init(policy: .lenient)
     }
