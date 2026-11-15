@@ -75,6 +75,13 @@ public final class PlacementRecorder: Sendable {
     public var maximumOverlap: Int { active.withLock { $0.maximum } }
 }
 
+/// Whether this is a debug build. The default-execution check exists only there; release builds compile it away.
+#if DEBUG
+    public let isDebugBuild = true
+#else
+    public let isDebugBuild = false
+#endif
+
 /// The recorder the bridges of both placement targets write to.
 public let placementRecorder = PlacementRecorder()
 

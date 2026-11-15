@@ -92,7 +92,8 @@ struct PlacementTests {
         #expect(placementRecorder.maximumOverlap == 1)
     }
 
-    @Test func mismatchedImplicitMembersAreReportedOncePerType() async throws {
+    @Test(.enabled(if: isDebugBuild, "the check exists only in debug builds"))
+    func mismatchedImplicitMembersAreReportedOncePerType() async throws {
         let log = MismatchLog()
         let runtime = try makeRuntime(expecting: .background, log: log)
         for _ in 0..<3 {
@@ -105,6 +106,18 @@ struct PlacementTests {
         #expect(log.all.count == 1)
         #expect(log.all.first?.contains("UnannotatedBridge") == true)
         #expect(log.all.first?.contains("JSBridgePlacementMainActorTests/Bridges.swift") == true)
+    }
+
+    @Test(.enabled(if: !isDebugBuild, "release builds compile the check away"))
+    func mismatchedImplicitMembersAreNeverReportedInRelease() async throws {
+        let log = MismatchLog()
+        let runtime = try makeRuntime(expecting: .background, log: log)
+        for _ in 0..<3 {
+            await call(runtime, "unannotatedBridge:implicitMember")
+        }
+        await call(runtime, "unannotatedBridge:implicitProperty", get: true)
+        #expect(placementRecorder.placements(of: "unannotated.none").allSatisfy { $0 == .main })
+        #expect(log.all.isEmpty)
     }
 
     @Test func matchingImplicitMembersAreNotReported() async throws {

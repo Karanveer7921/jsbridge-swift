@@ -3,6 +3,13 @@ import Testing
 
 @testable import JSBridgeCore
 
+/// Whether this is a debug build. The default-execution check exists only there; release builds compile it away.
+#if DEBUG
+    let isDebugBuild = true
+#else
+    let isDebugBuild = false
+#endif
+
 /// Parses JSON text in tests; fails the test (instead of crashing) on bad fixtures.
 func json(_ text: String, sourceLocation: SourceLocation = #_sourceLocation) throws -> JSONValue {
     try #require(try? JSONValue.parse(text), "fixture is not valid JSON: \(text)", sourceLocation: sourceLocation)
