@@ -26,6 +26,8 @@ let package = Package(
         .macro(
             name: "JSBridgeMacros",
             dependencies: [
+                .product(name: "SwiftSyntax", package: "swift-syntax"),
+                .product(name: "SwiftDiagnostics", package: "swift-syntax"),
                 .product(name: "SwiftSyntaxMacros", package: "swift-syntax"),
                 .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
             ]
@@ -55,18 +57,43 @@ let package = Package(
             capability: .buildTool(),
             dependencies: ["jsbridge-contracts"]
         ),
-        .testTarget(name: "JSBridgeCoreTests", dependencies: ["JSBridgeCore"], resources: [.copy("Vectors")]),
+        .testTarget(
+            name: "JSBridgeCoreTests",
+            dependencies: ["JSBridgeCore", "JSBridge"],  // JSBridge for the macros the sample bridges use
+            resources: [.copy("Vectors")]
+        ),
         .testTarget(
             name: "JSBridgeMacrosTests",
             dependencies: [
                 "JSBridgeMacros",
-                .product(name: "SwiftSyntaxMacrosTestSupport", package: "swift-syntax"),
+                // The generic support reports failures through a handler, so the tests use Swift Testing.
+                .product(name: "SwiftSyntaxMacrosGenericTestSupport", package: "swift-syntax"),
+                .product(name: "SwiftSyntaxMacroExpansion", package: "swift-syntax"),
+                .product(name: "SwiftParser", package: "swift-syntax"),
             ]
         ),
         .testTarget(
             name: "JSBridgeContractsTests",
             dependencies: ["JSBridgeContractsKit"],
             resources: [.copy("Fixtures")]
+        ),
+        // Thread placement of generated adapters under both module defaults. The bridges are declared in each test
+        // target (the module default applies to the declaring module); the support target holds the shared recorder.
+        .target(name: "PlacementTestSupport", dependencies: ["JSBridge"], path: "Tests/PlacementTestSupport"),
+        .testTarget(
+            name: "JSBridgePlacementMainActorTests",
+            dependencies: ["JSBridge", "PlacementTestSupport"],
+            // The settings of Xcode 26 app templates: MainActor by default plus approachable concurrency.
+            swiftSettings: [
+                .defaultIsolation(MainActor.self),
+                .enableUpcomingFeature("NonisolatedNonsendingByDefault"),
+                .enableUpcomingFeature("InferIsolatedConformances"),
+            ]
+        ),
+        .testTarget(
+            name: "JSBridgePlacementNonisolatedTests",
+            dependencies: ["JSBridge", "PlacementTestSupport"],
+            swiftSettings: [.defaultIsolation(nil)]
         ),
         .testTarget(name: "JSBridgeWebKitTests", dependencies: ["JSBridge"], resources: [.copy("Web")]),
     ],
