@@ -1,15 +1,6 @@
 import Foundation
 import JSBridge
-
-@testable import JSBridgeCore
-
-/// Kotlin constants are `LOW`/`HIGH` with serial names `low`/`high`; the Swift case names mirror them so the
-/// case-name input vector (`"LOW"`) reproduces.
-// swift-format-ignore: AlwaysUseLowerCamelCase
-enum Priority: String, Codable, CaseIterable, Sendable {
-    case LOW = "low"
-    case HIGH = "high"
-}
+import JSBridgeCore
 
 // The type parameters of `typed`: collections, maps with typed keys, generic DTOs, default values, enums, dates,
 // a non-finite result and two writable properties. `nested` runs on the background pool and `laterThan` on the
@@ -26,19 +17,32 @@ enum Priority: String, Codable, CaseIterable, Sendable {
     @JSMethod
     func arrayLength(values: [String], extra: [Int32]) -> Int32 { Int32(values.count + extra.count) }
 
+    /// `lookup` is `Map<String, List<AccountProfile>>` in Kotlin; its profiles are listed in the page's key order.
     @JSMethod @JSRunOn(.background)
-    nonisolated func nested(matrix: [[Double]], lookup: [String: [AccountProfile]]) -> String {
+    nonisolated func nested(matrix: [[Double]], lookup: JSONObject) throws -> String {
         let sum = matrix.joined().reduce(0, +)
-        let profiles = lookup.keys.sorted().flatMap { lookup[$0] ?? [] }
-        // Kotlin's `Double.toString()`; the codec's formatter covers non-zero values only.
-        let sumText = sum == 0 ? (sum.sign == .minus ? "-0.0" : "0.0") : JavaNumberFormat.javaDoubleString(sum)
-        return sumText + "|"
+        let profiles = try OrderedMapArgument.decode(
+            lookup, as: [String: [AccountProfile]].self, name: "lookup", index: 1
+        )
+        .flatMap(\.value)
+        return Self.kotlinDoubleText(sum) + "|"
             + profiles.map { "\($0.userId):\($0.status.rawValue)" }.joined(separator: ", ")
     }
 
+    /// Kotlin's `Double.toString()`. The codec's formatter covers finite, non-zero values only.
+    nonisolated static func kotlinDoubleText(_ value: Double) -> String {
+        if value.isNaN { return "NaN" }
+        if value.isInfinite { return value < 0 ? "-Infinity" : "Infinity" }
+        if value == 0 { return value.sign == .minus ? "-0.0" : "0.0" }
+        return JavaNumberFormat.javaDoubleString(value)
+    }
+
+    /// `byId` is `Map<Int, String>` in Kotlin; entries are listed in the page's key order.
     @JSMethod
-    func keyed(byId: [Int32: String]) -> String {
-        byId.keys.sorted().map { "\($0 &+ 1)=\(byId[$0] ?? "")" }.joined(separator: ", ")
+    func keyed(byId: JSONObject) throws -> String {
+        try OrderedMapArgument.decode(byId, as: [Int32: String].self, name: "byId", index: 0)
+            .map { "\($0.key &+ 1)=\($0.value)" }
+            .joined(separator: ", ")
     }
 
     @JSMethod

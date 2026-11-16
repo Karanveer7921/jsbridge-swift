@@ -7,7 +7,7 @@ import Foundation
 /// 10⁻³ ≤ |v| < 10⁷ (`2.5`, `0.001`), otherwise `d.ddd…E[-]n` with at least one fraction digit
 /// (`1.0E21`, `1.0E-4`, `1.23456785E7`). Swift's `Double.description` already yields the shortest digits, so
 /// only the layout is rebuilt here.
-enum JavaNumberFormat {
+package enum JavaNumberFormat {
     /// 2^63 as a `Double`.
     static let twoTo63 = 9_223_372_036_854_775_808.0
 
@@ -21,7 +21,7 @@ enum JavaNumberFormat {
     }
 
     /// Java `Double.toString` layout of a finite, non-zero value.
-    static func javaDoubleString(_ value: Double) -> String {
+    package static func javaDoubleString(_ value: Double) -> String {
         let (negative, digits, exponent) = decompose(value)
         var out = negative ? "-" : ""
         let magnitude = value.magnitude

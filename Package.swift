@@ -41,6 +41,15 @@ let package = Package(
             ]
         ),
         .executableTarget(name: "jsbridge-contracts", dependencies: ["JSBridgeContractsKit"]),
+        // The Kotlin JVM sample's bridges in Swift, shared by the core tests and the conformance server. Internal to
+        // this package: not a product.
+        .target(name: "JSBridgeSampleBridges", dependencies: ["JSBridge"]),
+        // A stdio server speaking the JVM conformance server's line protocol, for the cross-host differential test.
+        // Not a product: `swift run jsbridge-conformance-server` works from a checkout of this package.
+        .executableTarget(
+            name: "jsbridge-conformance-server",
+            dependencies: ["JSBridgeCore", "JSBridgeSampleBridges"]
+        ),
         .plugin(
             name: "GenerateBridgeContracts",
             capability: .command(
@@ -59,8 +68,15 @@ let package = Package(
         ),
         .testTarget(
             name: "JSBridgeCoreTests",
-            dependencies: ["JSBridgeCore", "JSBridge"],  // JSBridge for the macros the sample bridges use
+            dependencies: ["JSBridgeCore", "JSBridgeSampleBridges"],
             resources: [.copy("Vectors")]
+        ),
+        // Feeds the same requests to the Swift and the Kotlin JVM conformance servers and compares the replies
+        // (macOS only: it starts both servers as processes).
+        .testTarget(
+            name: "JSBridgeConformanceTests",
+            dependencies: ["JSBridgeCore", "jsbridge-conformance-server"],
+            resources: [.copy("Corpus")]
         ),
         .testTarget(
             name: "JSBridgeMacrosTests",

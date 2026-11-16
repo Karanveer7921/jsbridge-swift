@@ -1,4 +1,5 @@
 import Foundation
+import JSBridgeSampleBridges
 import Testing
 
 @testable import JSBridgeCore
