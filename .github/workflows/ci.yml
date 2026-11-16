@@ -32,6 +32,28 @@ jobs:
         # The default-execution check compiles away in release; this step proves it.
         run: swift test -c release -Xswiftc -enable-testing
 
+  contracts:
+    # The TypeScript contract: the committed sample snapshot is current, and the generated contracts (Swift and Kotlin
+    # samples, plus every mapping) compile with `tsc --noEmit --strict`. TypeScript is pinned and installed into a
+    # temporary directory, never into the repository.
+    name: TypeScript contracts
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode
+        run: sudo xcode-select -s "/Applications/Xcode_27.2.app"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Install TypeScript
+        run: |
+          npm install --prefix "$RUNNER_TEMP/typescript" --no-audit --no-fund --save-exact typescript@7.0.2
+          echo "JSBRIDGE_TSC=$RUNNER_TEMP/typescript/node_modules/.bin/tsc" >> "$GITHUB_ENV"
+      - name: Check the sample contract is up to date
+        run: swift run jsbridge-contracts check
+      - name: Contracts tests with tsc
+        run: swift test --filter JSBridgeContractsTests
+
   simulator:
     # The WebKit channel against the real JS client in a real WKWebView, plus the core and thread-placement suites:
     # the iOS Swift runtime differs from the macOS host's (iOS 18 crashes on `Task(executorPreference: nil)`). The
