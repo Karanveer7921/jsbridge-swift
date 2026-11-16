@@ -172,12 +172,6 @@ extension String {
         return String(dropFirst().dropLast())
     }
 
-    /// `UserBridge` → `userBridge`.
-    var lowercasingFirst: String {
-        guard let first else { return self }
-        return first.lowercased() + dropFirst()
-    }
-
     /// The text as a Swift string literal.
     var swiftLiteral: String {
         var escaped = ""
