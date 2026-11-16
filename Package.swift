@@ -111,6 +111,10 @@ let package = Package(
             dependencies: ["JSBridge", "PlacementTestSupport"],
             swiftSettings: [.defaultIsolation(nil)]
         ),
+        // Public, open and package bridge types declared in one module and registered from another, so the generated
+        // adapters' access level is checked by a real compile.
+        .target(name: "AccessLevelTestSupport", dependencies: ["JSBridge"], path: "Tests/AccessLevelTestSupport"),
+        .testTarget(name: "JSBridgeAccessLevelTests", dependencies: ["JSBridge", "AccessLevelTestSupport"]),
         .testTarget(name: "JSBridgeWebKitTests", dependencies: ["JSBridge"], resources: [.copy("Web")]),
     ],
     swiftLanguageModes: [.v6]
