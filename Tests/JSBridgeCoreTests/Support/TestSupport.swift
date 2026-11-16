@@ -1,4 +1,5 @@
 import Foundation
+import JSBridgeSampleBridges
 import Testing
 
 @testable import JSBridgeCore
@@ -70,15 +71,7 @@ extension String {
 
 // MARK: - Fixture types
 
-struct User: Codable, Equatable, Sendable {
-    let name: String
-    let age: Int32
-}
-
-struct Page<T: Codable & Equatable & Sendable>: Codable, Equatable, Sendable {
-    let items: [T]
-    let total: Int32
-}
+// `User` and `Page` come from the sample bridges module (the Kotlin sample's DTOs).
 
 /// Wire names differ from case names, so tests can tell which one was accepted.
 enum AccountStatus: String, Codable, CaseIterable, Sendable {

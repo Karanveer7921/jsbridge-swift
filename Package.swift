@@ -41,6 +41,9 @@ let package = Package(
             ]
         ),
         .executableTarget(name: "jsbridge-contracts", dependencies: ["JSBridgeContractsKit"]),
+        // The Kotlin JVM sample's bridges in Swift, shared by the core tests and the conformance server. Internal to
+        // this package: not a product.
+        .target(name: "JSBridgeSampleBridges", dependencies: ["JSBridge"]),
         .plugin(
             name: "GenerateBridgeContracts",
             capability: .command(
@@ -59,7 +62,7 @@ let package = Package(
         ),
         .testTarget(
             name: "JSBridgeCoreTests",
-            dependencies: ["JSBridgeCore", "JSBridge"],  // JSBridge for the macros the sample bridges use
+            dependencies: ["JSBridgeCore", "JSBridgeSampleBridges"],
             resources: [.copy("Vectors")]
         ),
         .testTarget(

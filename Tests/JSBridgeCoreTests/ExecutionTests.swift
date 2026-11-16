@@ -1,4 +1,5 @@
 import Foundation
+import JSBridgeSampleBridges
 import Testing
 
 @testable import JSBridgeCore
@@ -161,7 +162,7 @@ extension PlacementBridge: JSBridgeExportable {
         let reports = Recorder<[String]>([])
         let runtime = Self.checkedRuntime(expecting: .main, reports: reports)
         try runtime.register(PlacementBridge())
-        try runtime.register(RootBridge(platformDescription: "ios"))
+        try runtime.register(SampleBridges.rootBridge(platformDescription: "ios"))
         for _ in 0..<3 {
             _ = await runtime.handle(rawMessage: try Self.invoke("implicitMember"))
             _ = try await reply(runtime, "invoke", payload: ["path": "platform"])
