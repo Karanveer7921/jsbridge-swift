@@ -28,3 +28,6 @@ jobs:
         run: swift build
       - name: Test
         run: swift test
+      - name: Test (release)
+        # The default-execution check compiles away in release; this step proves it.
+        run: swift test -c release -Xswiftc -enable-testing

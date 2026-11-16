@@ -156,7 +156,8 @@ extension PlacementBridge: JSBridgeExportable {
         return BridgeRuntime(configuration: configuration)
     }
 
-    @Test func mismatchIsReportedOncePerBridgeType() async throws {
+    @Test(.enabled(if: isDebugBuild, "the check exists only in debug builds"))
+    func mismatchIsReportedOncePerBridgeType() async throws {
         let reports = Recorder<[String]>([])
         let runtime = Self.checkedRuntime(expecting: .main, reports: reports)
         try runtime.register(PlacementBridge())
@@ -191,7 +192,8 @@ extension PlacementBridge: JSBridgeExportable {
 
     /// An implicit member that ends up on the main thread (a MainActor-by-default module) is reported when
     /// background was expected.
-    @Test func mainThreadMemberIsReportedWhenBackgroundIsExpected() async {
+    @Test(.enabled(if: isDebugBuild, "the check exists only in debug builds"))
+    func mainThreadMemberIsReportedWhenBackgroundIsExpected() async {
         let reports = Recorder<[String]>([])
         let codec = Self.checkedRuntime(expecting: .background, reports: reports).codec
         await MainActor.run { codec._checkImplicitExecution(PlacementBridge.self, "implicitMember", "App/File.swift") }
