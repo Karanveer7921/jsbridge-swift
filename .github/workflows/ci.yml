@@ -31,3 +31,31 @@ jobs:
       - name: Test (release)
         # The default-execution check compiles away in release; this step proves it.
         run: swift test -c release -Xswiftc -enable-testing
+
+  simulator:
+    # The WebKit channel against the real JS client in a real WKWebView, plus the core and thread-placement suites:
+    # the iOS Swift runtime differs from the macOS host's (iOS 18 crashes on `Task(executorPreference: nil)`). The
+    # suites run as plain SwiftPM test bundles (no host app); the WebKit tests always wait for navigation to finish.
+    name: Simulator suites on ${{ matrix.destination.name }} (iOS ${{ matrix.destination.os }})
+    runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        destination:
+          # Check the runner image's installed simulators (`xcrun simctl list devices available`) when updating.
+          - { name: "iPhone 16 Pro", os: "18.6", xcode: "26.4" }
+          - { name: "iPad Pro 13-inch (M4)", os: "18.6", xcode: "26.4" }
+          - { name: "iPhone 17 Pro", os: "latest", xcode: "27.2" }
+          - { name: "iPad Pro 13-inch (M5)", os: "latest", xcode: "27.2" }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode
+        run: sudo xcode-select -s "/Applications/Xcode_${{ matrix.destination.xcode }}.app"
+      - name: Test
+        run: >
+          xcodebuild test -scheme JSBridge-Package
+          -destination "platform=iOS Simulator,name=${{ matrix.destination.name }},OS=${{ matrix.destination.os }}"
+          -only-testing:JSBridgeWebKitTests
+          -only-testing:JSBridgeCoreTests
+          -only-testing:JSBridgePlacementMainActorTests
+          -only-testing:JSBridgePlacementNonisolatedTests

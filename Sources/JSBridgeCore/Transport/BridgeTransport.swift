@@ -35,7 +35,7 @@ public final class BridgeTransport: Sendable {
         let (setMessages, setLane) = AsyncStream.makeStream(of: String.self)
         self.setLane = setLane
 
-        let laneTask = Task(executorPreference: runtime.configuration.executors.background) { [weak self] in
+        let laneTask = Self.task(preferring: runtime.configuration.executors.background) { [weak self] in
             for await raw in setMessages {
                 guard let self else { return }
                 self.startSet(raw)
@@ -94,7 +94,7 @@ public final class BridgeTransport: Sendable {
             state.nextTaskID += 1
             let previous = path.flatMap { state.setChains[$0]?.task }
             // The task cannot finish (and unregister itself) before it is registered: `finish` takes this lock.
-            let task = Task(executorPreference: executor) {
+            let task = Self.task(preferring: executor) {
                 await previous?.value
                 if !Task.isCancelled {
                     await body(self)
@@ -103,6 +103,21 @@ public final class BridgeTransport: Sendable {
             }
             state.tasks[id] = task
             if let path { state.setChains[path] = (id, task) }
+        }
+    }
+
+    /// A task with `executor` as its executor preference, or a plain task when there is none.
+    ///
+    /// `Task(executorPreference: nil)` crashes in the Swift runtime of iOS 18 (null dereference while creating the
+    /// task); newer runtimes treat `nil` as "no preference". The plain task is the same behaviour.
+    private static func task(
+        preferring executor: (any TaskExecutor)?,
+        _ operation: sending @escaping () async -> Void
+    ) -> Task<Void, Never> {
+        if let executor {
+            Task(executorPreference: executor, operation: operation)
+        } else {
+            Task(operation: operation)
         }
     }
 
