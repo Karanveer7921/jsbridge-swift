@@ -1,3 +1,4 @@
+import JSBridgeContractsRules
 import SwiftDiagnostics
 import SwiftSyntax
 
@@ -119,24 +120,24 @@ struct BridgeParser {
 
     private mutating func parseNamespace(attribute: AttributeSyntax, nameToken: TokenSyntax) {
         guard let explicit = stringArgument(of: attribute, macroName: "@JSBridge") else { return }
-        namespace = explicit.value ?? typeName.lowercasingFirst
-        let node = Syntax(explicit.node ?? Syntax(nameToken))
-        let target = "bridge namespace in \(typeName)"
-        if !Identifiers.isValid(namespace) {
-            log.error(node, "invalidName", Identifiers.invalidMessage(namespace, for: target))
-        } else if let place = Identifiers.reservedPlace(namespace, atRoot: true) {
-            let suggestion = "\(namespace)Native"
-            log.error(
-                node,
-                "reservedName",
-                Identifiers.reservedMessage(
-                    namespace,
-                    for: target,
-                    place: place,
-                    suggestion: "@JSBridge(\(suggestion.swiftLiteral))"
-                ),
-                fixIts: [renameFixIt(attribute, to: suggestion)]
-            )
+        namespace = explicit.value ?? BridgeNameRules.derivedNamespace(typeName: typeName)
+        report(
+            BridgeNameRules.checkName(
+                namespace, for: "bridge namespace in \(typeName)", atRoot: true, attribute: "@JSBridge"),
+            at: Syntax(explicit.node ?? Syntax(nameToken)),
+            attribute: attribute
+        )
+    }
+
+    /// Reports a name problem; a reserved name gets a fix-it that renames it in `attribute`.
+    private mutating func report(_ issue: BridgeNameRules.NameIssue?, at node: Syntax, attribute: AttributeSyntax) {
+        switch issue {
+        case .invalid(let message):
+            log.error(node, "invalidName", message)
+        case .reserved(let message, let replacement):
+            log.error(node, "reservedName", message, fixIts: [renameFixIt(attribute, to: replacement)])
+        case nil:
+            break
         }
     }
 
@@ -488,7 +489,8 @@ struct BridgeParser {
         {
             return (value, Syntax(literal))
         }
-        log.error(argument.expression, "nameNotLiteral", "The name passed to \(macroName) must be a string literal.")
+        log.error(
+            argument.expression, "nameNotLiteral", BridgeNameRules.nonLiteralNameMessage(attribute: macroName))
         return nil
     }
 
@@ -499,22 +501,11 @@ struct BridgeParser {
         attribute: AttributeSyntax,
         macroName: String
     ) {
-        if !Identifiers.isValid(jsName) {
-            log.error(node, "invalidName", Identifiers.invalidMessage(jsName, for: target))
-        } else if let place = Identifiers.reservedPlace(jsName, atRoot: isRoot) {
-            let suggestion = "\(jsName)Native"
-            log.error(
-                node,
-                "reservedName",
-                Identifiers.reservedMessage(
-                    jsName,
-                    for: target,
-                    place: place,
-                    suggestion: "\(macroName)(\(suggestion.swiftLiteral))"
-                ),
-                fixIts: [renameFixIt(attribute, to: suggestion)]
-            )
-        }
+        report(
+            BridgeNameRules.checkName(jsName, for: target, atRoot: isRoot, attribute: macroName),
+            at: node,
+            attribute: attribute
+        )
     }
 
     private func renameFixIt(_ attribute: AttributeSyntax, to name: String) -> FixIt {
@@ -542,35 +533,37 @@ struct BridgeParser {
     }
 
     private mutating func checkDuplicates() {
-        var methodNames: [String: String] = [:]
-        for method in methods {
-            if methodNames[method.model.jsName] != nil {
+        let duplicates = BridgeNameRules.duplicateMembers(
+            methods: methods.map { BridgeNameRules.Member(jsName: $0.model.jsName, swiftName: $0.swiftName) },
+            properties: properties.map { BridgeNameRules.Member(jsName: $0.model.jsName, swiftName: $0.swiftName) }
+        )
+        for duplicate in duplicates {
+            switch duplicate {
+            case .method(let index):
+                let method = methods[index]
                 log.error(
                     method.node,
                     "duplicateMethod",
-                    "Duplicate method name or overload '\(method.model.jsName)' found in \(kindWord) \(typeName). "
-                        + "Overloads are not supported."
+                    BridgeNameRules.duplicateMethodMessage(method.model.jsName, kind: kindWord, typeName: typeName)
                 )
-            } else {
-                methodNames[method.model.jsName] = method.swiftName
-            }
-        }
-        var propertyNames: Set<String> = []
-        for property in properties {
-            let jsName = property.model.jsName
-            if !propertyNames.insert(jsName).inserted {
+            case .property(let index):
+                let property = properties[index]
                 log.error(
                     property.node,
                     "duplicateProperty",
-                    "Duplicate property name '\(jsName)' found in \(kindWord) \(typeName)."
+                    BridgeNameRules.duplicatePropertyMessage(property.model.jsName, kind: kindWord, typeName: typeName)
                 )
-            } else if let method = methodNames[jsName] {
-                let path = isRoot ? jsName : "\(namespace):\(jsName)"
+            case .path(let propertyIndex, let methodIndex):
+                let property = properties[propertyIndex]
                 log.error(
                     property.node,
                     "duplicatePath",
-                    "Duplicate protocol path '\(path)' found in property '\(property.swiftName)' of \(typeName). "
-                        + "Collides with method '\(method)' in \(typeName)."
+                    BridgeNameRules.duplicateMemberPathMessage(
+                        path: BridgeNameRules.path(namespace: isRoot ? nil : namespace, member: property.model.jsName),
+                        property: property.swiftName,
+                        method: methods[methodIndex].swiftName,
+                        typeName: typeName
+                    )
                 )
             }
         }

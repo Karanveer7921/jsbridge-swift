@@ -41,38 +41,3 @@ struct DiagnosticLog {
         )
     }
 }
-
-/// JavaScript identifier rules shared with the Kotlin processor and the runtime.
-enum Identifiers {
-    /// Reserved at every level: the client's promise detection and prototype access.
-    static let reservedAnywhere: Set<String> = ["then", "__proto__"]
-    /// Reserved on the root bridge object (and therefore as namespaces).
-    static let reservedAtRoot: Set<String> = ["toString", "toJSON", "onEvent", "dispose"]
-
-    /// `^[a-zA-Z_][a-zA-Z0-9_]*$`, ASCII only.
-    static func isValid(_ name: String) -> Bool {
-        guard let first = name.unicodeScalars.first, isStart(first) else { return false }
-        return name.unicodeScalars.allSatisfy { isStart($0) || ("0"..."9").contains($0) }
-    }
-
-    private static func isStart(_ scalar: Unicode.Scalar) -> Bool {
-        ("a"..."z").contains(scalar) || ("A"..."Z").contains(scalar) || scalar == "_"
-    }
-
-    static func invalidMessage(_ name: String, for target: String) -> String {
-        "Invalid identifier '\(name)' for \(target). Identifiers must start with a letter or underscore and contain "
-            + "only alphanumeric characters and underscores. Characters like '$', '-' or spaces are not allowed."
-    }
-
-    /// The reason `name` is reserved, or `nil`.
-    static func reservedPlace(_ name: String, atRoot: Bool) -> String? {
-        if reservedAnywhere.contains(name) { return "at any level" }
-        if atRoot && reservedAtRoot.contains(name) { return "on the root bridge object" }
-        return nil
-    }
-
-    static func reservedMessage(_ name: String, for target: String, place: String, suggestion: String) -> String {
-        "Name '\(name)' for \(target) is reserved by the JavaScript bridge client (\(place)) and would be "
-            + "unreachable from JavaScript. Choose another name, e.g. \(suggestion)."
-    }
-}

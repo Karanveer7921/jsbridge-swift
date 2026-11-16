@@ -26,6 +26,8 @@ let package = Package(
         .macro(
             name: "JSBridgeMacros",
             dependencies: [
+                // The name rules (identifiers, reserved names, duplicate members) shared with the contracts tool.
+                "JSBridgeContractsRules",
                 .product(name: "SwiftSyntax", package: "swift-syntax"),
                 .product(name: "SwiftDiagnostics", package: "swift-syntax"),
                 .product(name: "SwiftSyntaxMacros", package: "swift-syntax"),
@@ -33,9 +35,13 @@ let package = Package(
             ]
         ),
         .target(name: "JSBridge", dependencies: ["JSBridgeCore", "JSBridgeWebKit", "JSBridgeMacros"]),
+        // The name rules of bridge declarations, used by the macros and the contracts tool. No dependencies: a macro
+        // and a host executable cannot share a library that depends on swift-syntax when prebuilts are used.
+        .target(name: "JSBridgeContractsRules"),
         .target(
             name: "JSBridgeContractsKit",
             dependencies: [
+                "JSBridgeContractsRules",
                 .product(name: "SwiftParser", package: "swift-syntax"),
                 .product(name: "SwiftSyntax", package: "swift-syntax"),
             ]
@@ -90,7 +96,8 @@ let package = Package(
         ),
         .testTarget(
             name: "JSBridgeContractsTests",
-            dependencies: ["JSBridgeContractsKit"],
+            // JSBridgeCore for the version constants the header must match; the CLI to test it as a process.
+            dependencies: ["JSBridgeContractsKit", "JSBridgeCore", "jsbridge-contracts"],
             resources: [.copy("Fixtures")]
         ),
         // Thread placement of generated adapters under both module defaults. The bridges are declared in each test
