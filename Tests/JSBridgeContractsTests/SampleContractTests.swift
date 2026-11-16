@@ -1,0 +1,193 @@
+import Foundation
+import JSBridgeCore
+import Testing
+
+@testable import JSBridgeContractsKit
+
+/// Temporary: the three sample members that take a `JSONObject` to keep the page's key order (Kotlin's
+/// `LinkedHashMap`), where Kotlin takes a typed map. `JSONObject` maps to `{ [key: string]: KAny }`, so these
+/// parameters are the only lines in which the Swift contract differs from Kotlin's and from the specified sample
+/// output: (interface, Kotlin line, Swift line).
+///
+/// When the samples take `BridgeOrderedDictionary` instead (it maps like a dictionary), empty this list (or delete it
+/// with its two uses in ``applyingOrderedMapParameters(_:sourceLocation:)``) and regenerate the snapshot. Every listed
+/// line must be found, so a stale entry fails the tests.
+let orderedMapParameters: [(interface: String, kotlin: String, swift: String)] = [
+    (
+        "IDataBridgeContract",
+        "  processProfileMap(map: Record<string, AccountProfile>): Promise<Array<AccountProfile>>;",
+        "  processProfileMap(map: { [key: string]: KAny }): Promise<Array<AccountProfile>>;"
+    ),
+    (
+        "ITypedContract",
+        "  nested(matrix: Array<Array<number>>, lookup: Record<string, Array<AccountProfile>>): Promise<string>;",
+        "  nested(matrix: Array<Array<number>>, lookup: { [key: string]: KAny }): Promise<string>;"
+    ),
+    (
+        "ITypedContract",
+        "  keyed(byId: Record<string, string>): Promise<string>;",
+        "  keyed(byId: { [key: string]: KAny }): Promise<string>;"
+    ),
+]
+
+/// `document` with the Kotlin lines of the ordered-map parameters replaced by the Swift lines. Records an issue when
+/// a line is not found, so the list cannot go stale.
+func applyingOrderedMapParameters(
+    _ document: ContractDocument,
+    sourceLocation: SourceLocation = #_sourceLocation
+) -> ContractDocument {
+    var document = document
+    for difference in orderedMapParameters {
+        guard let index = document.declarations.firstIndex(where: { $0.name == difference.interface }),
+            document.declarations[index].text.contains(difference.kotlin + "\n")
+        else {
+            Issue.record(
+                "line not found in \(difference.interface): \(difference.kotlin)", sourceLocation: sourceLocation)
+            continue
+        }
+        document.declarations[index].text = document.declarations[index].text.replacingOccurrences(
+            of: difference.kotlin + "\n", with: difference.swift + "\n")
+    }
+    return document
+}
+
+@Suite("Sample bridges contract")
+struct SampleContractTests {
+    @Test("The sample bridges generate without warnings or errors")
+    func generatesCleanly() throws {
+        let generation = try generateSampleContract()
+        #expect(generation.diagnostics.isEmpty, "\(generation.diagnostics)")
+        #expect(generation.output != nil)
+    }
+
+    @Test("Output matches the committed snapshot byte for byte")
+    func matchesSnapshot() throws {
+        let output = try #require(try generateSampleContract().output)
+        let snapshot = try fixture("swift-sample-native-bridge-contracts.d.ts")
+        // Regenerate with: swift package --allow-writing-to-package-directory generate-bridge-contracts
+        #expect(output == snapshot)
+    }
+
+    @Test("Generating twice, or from the files in another order, gives byte-identical output")
+    func isDeterministic() throws {
+        let sources = try BridgeContracts.loadSources(at: [sampleBridgesDirectory], relativeTo: packageRoot)
+        let first = try #require(BridgeContracts.generate(sources).output)
+        let second = try #require(BridgeContracts.generate(sources).output)
+        let reversed = try #require(BridgeContracts.generate(sources.reversed()).output)
+        #expect(Data(first.utf8) == Data(second.utf8))
+        #expect(Data(first.utf8) == Data(reversed.utf8))
+        #expect(!first.contains("20"), "no timestamp or year in the output")
+    }
+
+    @Test("Declarations match the expected sample output of the contracts spec, in any order")
+    func matchesSpecifiedSampleOutput() throws {
+        let output = ContractDocument(try #require(try generateSampleContract().output))
+        let expected = applyingOrderedMapParameters(ContractDocument(try fixture("expected-sample-contracts.d.ts")))
+        // The expected output leaves out the version header and the helper aliases.
+        let declarations = output.declarations.filter { !TypeScriptRenderer.helperNames.contains($0.name) }
+        expectSameDeclarations(ContractDocument(declarations: declarations), expected)
+    }
+
+    @Test("Header: Swift tool name, library version, protocol version and the TypeScript 5.1 line")
+    func header() throws {
+        let output = try #require(try generateSampleContract().output)
+        #expect(
+            output.hasPrefix(
+                """
+                /**
+                 * Auto-generated TypeScript definitions for Native Bridge Contracts.
+                 * Generated by JSBridge Swift Contracts v\(BridgeConstants.libraryVersion) (Protocol v\(BridgeConstants.protocolVersion)).
+                 * Do not edit directly unless you know what you are doing.
+                 * Requires TypeScript >= 5.1 (writable properties use getter/setter pairs with unrelated types).
+                 */
+
+
+                """
+            )
+        )
+        #expect(BridgeContracts.version == BridgeConstants.libraryVersion)
+        #expect(BridgeContracts.protocolVersion == BridgeConstants.protocolVersion)
+    }
+
+    @Test("Bridges are ordered by file path, then declaration order")
+    func bridgeOrder() throws {
+        let output = ContractDocument(try #require(try generateSampleContract().output))
+        let contracts = output.names.filter { $0.hasSuffix("Contract") && $0 != "NativeBridgeContract" }
+        // SampleBridges.swift (in declaration order), then TypedBridge.swift.
+        #expect(
+            contracts == [
+                "RootBridgeContract", "IUserContract", "IStorageUtilsContract", "IObjectBridgeContract",
+                "IDefaultBridgeContract", "ICustomApiContract", "IDataBridgeContract", "IErrorBridgeContract",
+                "INestedBridgeContract", "ITypedContract",
+            ]
+        )
+        // DTOs in first-reference order: bridge members first, then the fields of each DTO as it is rendered.
+        #expect(
+            output.names.prefix(while: { !$0.hasSuffix("Contract") }).filter {
+                !TypeScriptRenderer.helperNames.contains($0)
+            } == [
+                "User", "AccountProfile", "Page", "Priority", "AccountStatus",
+            ])
+    }
+}
+
+extension ContractDocument {
+    init(declarations: [(name: String, text: String)]) {
+        self.header = ""
+        self.declarations = declarations
+    }
+}
+
+@Suite("Equivalence with the Kotlin contract")
+struct KotlinEquivalenceTests {
+    /// The sample-app bridges the Kotlin file contains that are not part of the conformance sample.
+    static let kotlinOnlyInterfaces: Set<String> = ["IThreadDemoContract", "IThreadTestContract"]
+
+    /// Normalises what legitimately differs between the platforms: the header, the date alias (`KInstant`,
+    /// `KLocalDateTime` and `KDate` all resolve to `string`) and its native class, and the declarations and members
+    /// that exist only in the Kotlin sample. Declaration order is not compared; member order is.
+    static func normalised(_ text: String, isKotlin: Bool) -> ContractDocument {
+        var text = text
+        for alias in ["KInstant", "KLocalDateTime", "KDate"] {
+            text = text.replacingOccurrences(of: "\\b\(alias)\\b", with: "DateAlias", options: .regularExpression)
+        }
+        text = text.replacingOccurrences(
+            of: "NativeClass<\"[^\"]*\", \"[^\"]*\">", with: "NativeClass<native>", options: .regularExpression)
+        text = text.replacingOccurrences(
+            of: "/\\*\\* ISO 8601 Date string for native \\w+ \\*/", with: "/** ISO 8601 Date string */",
+            options: .regularExpression)
+        var document = ContractDocument(text)
+        document.header = ""
+        guard isKotlin else { return document }
+        document.declarations.removeAll { kotlinOnlyInterfaces.contains($0.name) }
+        document.declarations = document.declarations.map { declaration in
+            let lines = declaration.text.components(separatedBy: "\n").filter { line in
+                !kotlinOnlyInterfaces.contains(where: { line.hasSuffix(": \($0);") })
+                    && !line.hasPrefix("  unserializable(")
+            }
+            return (declaration.name, lines.joined(separator: "\n"))
+        }
+        return applyingOrderedMapParameters(document)
+    }
+
+    @Test("The Swift contract equals the Kotlin contract after normalisation")
+    func equalsKotlinContract() throws {
+        let swift = Self.normalised(try #require(try generateSampleContract().output), isKotlin: false)
+        let kotlin = Self.normalised(try fixture("kotlin-native-bridge-contracts.d.ts"), isKotlin: true)
+        expectSameDeclarations(swift, kotlin)
+    }
+
+    @Test("The normalisation removes exactly the Kotlin-only parts")
+    func normalisationIsNarrow() throws {
+        let raw = ContractDocument(try fixture("kotlin-native-bridge-contracts.d.ts"))
+        let kotlin = Self.normalised(try fixture("kotlin-native-bridge-contracts.d.ts"), isKotlin: true)
+        let rawNames = raw.names.map { $0 == "KInstant" ? "DateAlias" : $0 }
+        #expect(Set(rawNames).subtracting(kotlin.names) == Self.kotlinOnlyInterfaces)
+        let removedLines =
+            raw.declarations.map { $0.text.components(separatedBy: "\n").count }.reduce(0, +)
+            - kotlin.declarations.map { $0.text.components(separatedBy: "\n").count }.reduce(0, +)
+        // Two interfaces (5 + 3 lines), their two NativeBridgeContract members, and `unserializable`.
+        #expect(removedLines == 5 + 3 + 2 + 1)
+        #expect(kotlin["NativeBridgeContract"]?.contains("thread") == false)
+    }
+}
