@@ -59,3 +59,29 @@ jobs:
           -only-testing:JSBridgeCoreTests
           -only-testing:JSBridgePlacementMainActorTests
           -only-testing:JSBridgePlacementNonisolatedTests
+
+  conformance:
+    # The request-level differential: the corpus fed to the Kotlin JVM conformance server (the Kotlin host 0.2.1 with
+    # its sample bridges) and to the Swift conformance server, replies compared. The JVM server distribution is not
+    # in this repository: set the repository variable JSBRIDGE_JVM_SERVER_URL to a download URL of
+    # jsbridge-jvm-conformance-server.zip to enable this job. Without Java, `swift test` still compares the Swift
+    # server with the Kotlin replies recorded in the corpus.
+    name: Cross-host differential (Kotlin JVM vs Swift)
+    if: ${{ vars.JSBRIDGE_JVM_SERVER_URL != '' }}
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode
+        run: sudo xcode-select -s "/Applications/Xcode_27.2.app"
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Download the JVM conformance server
+        run: |
+          curl --fail --location --silent --show-error "${{ vars.JSBRIDGE_JVM_SERVER_URL }}" --output "$RUNNER_TEMP/jvm-server.zip"
+          unzip -q "$RUNNER_TEMP/jvm-server.zip" -d "$RUNNER_TEMP/jvm-server"
+          echo "JSBRIDGE_JVM_SERVER=$(find "$RUNNER_TEMP/jvm-server" -name run-server.sh | head -n 1)" >> "$GITHUB_ENV"
+      - name: Differential
+        run: swift test --filter JSBridgeConformanceTests
