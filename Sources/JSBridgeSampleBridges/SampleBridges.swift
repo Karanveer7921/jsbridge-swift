@@ -15,8 +15,8 @@ import Synchronization
 // Strings match the JVM sample's output so replies compare exactly. Where the Kotlin sample iterates a map, the
 // Swift member takes the map as a `JSONObject` and keeps the page's key order, as the Kotlin `LinkedHashMap` does.
 //
-// The bridge classes stay internal: the generated adapter members are internal, so a `package` or `public` bridge
-// type could not conform. Other modules reach them through `SampleBridges`.
+// The bridges that other modules create directly (`RootBridge`, `UserBridge`) are `package`; the generated adapter
+// members take the type's access level. The rest stay internal and are registered through `SampleBridges`.
 
 /// Builds the sample bridges (on the main actor, where the `@MainActor` bridges are created) and registers them
 /// in the JVM sample's order.
@@ -42,25 +42,15 @@ import Synchronization
         try runtime.register(TypedBridge())
         try runtime.register(SampleContainer.NestedBridge())
     }
-
-    /// A new root bridge (`platform`, `echo`), for registration tests.
-    package nonisolated static func rootBridge(platformDescription: String) -> any JSBridgeExportable & Sendable {
-        RootBridge(platformDescription: platformDescription)
-    }
-
-    /// A new `user` bridge (a `@MainActor` class), for registration tests.
-    package static func userBridge(platformName: String) -> any JSBridgeExportable & Sendable {
-        UserBridge(platformName: platformName)
-    }
 }
 
 // MARK: - Root
 
 @JSRootBridge
-final class RootBridge: Sendable {
+package final class RootBridge: Sendable {
     let platformDescription: String
 
-    init(platformDescription: String) {
+    package init(platformDescription: String) {
         self.platformDescription = platformDescription
     }
 
@@ -74,10 +64,10 @@ final class RootBridge: Sendable {
 // MARK: - user (@MainActor class)
 
 @JSBridge("user")
-@MainActor final class UserBridge {
+@MainActor package final class UserBridge {
     let platformName: String
 
-    init(platformName: String) {
+    package init(platformName: String) {
         self.platformName = platformName
     }
 

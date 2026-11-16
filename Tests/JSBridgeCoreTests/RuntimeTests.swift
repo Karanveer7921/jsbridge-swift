@@ -39,7 +39,7 @@ final class DescriptorBridge: JSBridgeExportable, Sendable {
 @Suite struct RegistrationTests {
     @Test @MainActor func reRegisteringTheSameInstanceIsANoOp() throws {
         let runtime = BridgeRuntime()
-        let bridge = SampleBridges.userBridge(platformName: "iOS")
+        let bridge = UserBridge(platformName: "iOS")
         try runtime.register(bridge)
         let before = runtime.capabilities
         try runtime.register(bridge)
@@ -48,21 +48,21 @@ final class DescriptorBridge: JSBridgeExportable, Sendable {
 
     @Test @MainActor func anotherInstanceOfTheSameTypeIsRejected() throws {
         let runtime = BridgeRuntime()
-        try runtime.register(SampleBridges.userBridge(platformName: "iOS"))
-        let error = registrationError { try runtime.register(SampleBridges.userBridge(platformName: "iOS")) }
+        try runtime.register(UserBridge(platformName: "iOS"))
+        let error = registrationError { try runtime.register(UserBridge(platformName: "iOS")) }
         #expect(error?.kind == .duplicateInstance)
     }
 
     @Test func onlyOneRootIsAllowed() throws {
         let runtime = BridgeRuntime()
-        try runtime.register(SampleBridges.rootBridge(platformDescription: "ios"))
+        try runtime.register(RootBridge(platformDescription: "ios"))
         let error = registrationError { try runtime.register(namespace: nil) { $0.method("other") { _ in 1 } } }
         #expect(error?.kind == .secondRoot)
     }
 
     @Test @MainActor func namespacesAndPathsMustBeUnique() throws {
         let runtime = BridgeRuntime()
-        try runtime.register(SampleBridges.userBridge(platformName: "iOS"))
+        try runtime.register(UserBridge(platformName: "iOS"))
         #expect(
             registrationError { try runtime.register(namespace: "user") { $0.method("x") { _ in 1 } } }?.kind
                 == .duplicateNamespace)
@@ -84,7 +84,7 @@ final class DescriptorBridge: JSBridgeExportable, Sendable {
         let runtime = BridgeRuntime()
         try runtime.register(namespace: nil) { $0.method("user") { _ in 1 } }
         #expect(
-            registrationError { try runtime.register(SampleBridges.userBridge(platformName: "iOS")) }?.kind
+            registrationError { try runtime.register(UserBridge(platformName: "iOS")) }?.kind
                 == .pathCollidesWithNamespace)
     }
 
@@ -151,7 +151,7 @@ final class DescriptorBridge: JSBridgeExportable, Sendable {
 
     @Test @MainActor func aFailedRegistrationChangesNothing() throws {
         let runtime = BridgeRuntime()
-        try runtime.register(SampleBridges.userBridge(platformName: "iOS"))
+        try runtime.register(UserBridge(platformName: "iOS"))
         let before = runtime.capabilities
         _ = registrationError {
             try runtime.register(namespace: "half") { b in
