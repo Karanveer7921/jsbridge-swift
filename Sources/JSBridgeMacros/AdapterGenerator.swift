@@ -32,7 +32,13 @@ struct AdapterGenerator {
         return generator.out.text
     }
 
-    private var entryModifier: String { model.isolation == .nonisolated ? "@concurrent nonisolated " : "" }
+    /// The type's access level (capped at `public`), so a `public` or `package` type's members can witness the public
+    /// protocol's requirements.
+    private var access: String { model.accessModifier.map { "\($0) " } ?? "" }
+
+    private var entryModifier: String {
+        model.isolation == .nonisolated ? "@concurrent \(access)nonisolated " : access
+    }
 
     private func path(_ jsName: String) -> String { model.isRoot ? jsName : "\(model.namespace):\(jsName)" }
 
@@ -51,7 +57,7 @@ struct AdapterGenerator {
     // MARK: - Descriptor
 
     private mutating func writeDescriptor() {
-        out.line(1, "nonisolated static let bridgeDescriptor = BridgeDescriptor(")
+        out.line(1, "\(access)nonisolated static let bridgeDescriptor = BridgeDescriptor(")
         out.line(2, "namespace: \(model.isRoot ? "\"\"" : model.namespace.swiftLiteral),")
         out.line(2, "isRoot: \(model.isRoot),")
         var capabilities: [String] = []

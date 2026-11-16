@@ -83,6 +83,9 @@ struct BridgeModel {
     /// The namespace; empty for the root bridge.
     let namespace: String
     let isolation: TypeIsolation
+    /// The access modifier written on the generated members: `public` for `open` and `public` types, `package` for
+    /// `package` types, `nil` for internal types (nothing written). Private types are rejected before this point.
+    let accessModifier: String?
     let methods: [MethodModel]
     let properties: [PropertyModel]
 }

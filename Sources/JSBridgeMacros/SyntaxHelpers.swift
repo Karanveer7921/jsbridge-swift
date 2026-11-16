@@ -84,6 +84,19 @@ extension DeclModifierListSyntax {
 
     var isStatic: Bool { contains(.static) || contains(.class) }
 
+    /// The access modifier for members that witness a public protocol on a type with these modifiers: the type's own
+    /// access level, capped at `public` (`open` → `public`, `package` → `package`, internal → `nil`).
+    var generatedAccessModifier: String? {
+        for modifier in self where modifier.detail == nil {
+            switch modifier.name.tokenKind {
+            case .keyword(.open), .keyword(.public): return "public"
+            case .keyword(.package): return "package"
+            default: continue
+            }
+        }
+        return nil
+    }
+
     /// This list with `nonisolated` added at the end.
     func addingNonisolated() -> DeclModifierListSyntax {
         DeclModifierListSyntax(Array(self) + [DeclModifierSyntax(name: .keyword(.nonisolated), trailingTrivia: .space)])

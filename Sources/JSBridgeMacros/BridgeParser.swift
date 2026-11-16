@@ -32,6 +32,7 @@ struct BridgeParser {
             isRoot: isRoot,
             namespace: parser.namespace,
             isolation: parser.isolation,
+            accessModifier: declaration.modifiers.generatedAccessModifier,
             methods: parser.methods.map(\.model),
             properties: parser.properties.map(\.model)
         )
