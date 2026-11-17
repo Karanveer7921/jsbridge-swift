@@ -4,53 +4,6 @@ import Testing
 
 @testable import JSBridgeContractsKit
 
-/// Temporary: the three sample members that take a `JSONObject` to keep the page's key order (Kotlin's
-/// `LinkedHashMap`), where Kotlin takes a typed map. `JSONObject` maps to `{ [key: string]: KAny }`, so these
-/// parameters are the only lines in which the Swift contract differs from Kotlin's and from the specified sample
-/// output: (interface, Kotlin line, Swift line).
-///
-/// When the samples take `BridgeOrderedDictionary` instead (it maps like a dictionary), empty this list (or delete it
-/// with its two uses in ``applyingOrderedMapParameters(_:sourceLocation:)``) and regenerate the snapshot. Every listed
-/// line must be found, so a stale entry fails the tests.
-let orderedMapParameters: [(interface: String, kotlin: String, swift: String)] = [
-    (
-        "IDataBridgeContract",
-        "  processProfileMap(map: Record<string, AccountProfile>): Promise<Array<AccountProfile>>;",
-        "  processProfileMap(map: { [key: string]: KAny }): Promise<Array<AccountProfile>>;"
-    ),
-    (
-        "ITypedContract",
-        "  nested(matrix: Array<Array<number>>, lookup: Record<string, Array<AccountProfile>>): Promise<string>;",
-        "  nested(matrix: Array<Array<number>>, lookup: { [key: string]: KAny }): Promise<string>;"
-    ),
-    (
-        "ITypedContract",
-        "  keyed(byId: Record<string, string>): Promise<string>;",
-        "  keyed(byId: { [key: string]: KAny }): Promise<string>;"
-    ),
-]
-
-/// `document` with the Kotlin lines of the ordered-map parameters replaced by the Swift lines. Records an issue when
-/// a line is not found, so the list cannot go stale.
-func applyingOrderedMapParameters(
-    _ document: ContractDocument,
-    sourceLocation: SourceLocation = #_sourceLocation
-) -> ContractDocument {
-    var document = document
-    for difference in orderedMapParameters {
-        guard let index = document.declarations.firstIndex(where: { $0.name == difference.interface }),
-            document.declarations[index].text.contains(difference.kotlin + "\n")
-        else {
-            Issue.record(
-                "line not found in \(difference.interface): \(difference.kotlin)", sourceLocation: sourceLocation)
-            continue
-        }
-        document.declarations[index].text = document.declarations[index].text.replacingOccurrences(
-            of: difference.kotlin + "\n", with: difference.swift + "\n")
-    }
-    return document
-}
-
 @Suite("Sample bridges contract")
 struct SampleContractTests {
     @Test("The sample bridges generate without warnings or errors")
@@ -82,7 +35,7 @@ struct SampleContractTests {
     @Test("Declarations match the expected sample output of the contracts spec, in any order")
     func matchesSpecifiedSampleOutput() throws {
         let output = ContractDocument(try #require(try generateSampleContract().output))
-        let expected = applyingOrderedMapParameters(ContractDocument(try fixture("expected-sample-contracts.d.ts")))
+        let expected = ContractDocument(try fixture("expected-sample-contracts.d.ts"))
         // The expected output leaves out the version header and the helper aliases.
         let declarations = output.declarations.filter { !TypeScriptRenderer.helperNames.contains($0.name) }
         expectSameDeclarations(ContractDocument(declarations: declarations), expected)
@@ -167,7 +120,7 @@ struct KotlinEquivalenceTests {
             }
             return (declaration.name, lines.joined(separator: "\n"))
         }
-        return applyingOrderedMapParameters(document)
+        return document
     }
 
     @Test("The Swift contract equals the Kotlin contract after normalisation")

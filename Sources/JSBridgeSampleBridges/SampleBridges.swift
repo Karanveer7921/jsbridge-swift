@@ -13,7 +13,7 @@ import Synchronization
 // adapters.
 //
 // Strings match the JVM sample's output so replies compare exactly. Where the Kotlin sample iterates a map, the
-// Swift member takes the map as a `JSONObject` and keeps the page's key order, as the Kotlin `LinkedHashMap` does.
+// Swift member takes a `BridgeOrderedDictionary`, which keeps the page's key order as the Kotlin `LinkedHashMap` does.
 //
 // The bridges that other modules create directly (`RootBridge`, `UserBridge`) are `package`; the generated adapter
 // members take the type's access level. The rest stay internal and are registered through `SampleBridges`.
@@ -143,8 +143,8 @@ nonisolated final class DataBridge: Sendable {
 
     /// The profiles in the order of the page's object (Kotlin: `map.values.toList()`).
     @JSMethod
-    func processProfileMap(map: JSONObject) throws -> [AccountProfile] {
-        try OrderedMapArgument.decode(map, as: [String: AccountProfile].self, name: "map", index: 0).map(\.value)
+    func processProfileMap(map: BridgeOrderedDictionary<String, AccountProfile>) -> [AccountProfile] {
+        map.values
     }
 
     @JSMethod
