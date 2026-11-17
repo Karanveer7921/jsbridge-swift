@@ -75,7 +75,7 @@ export interface ICustomApiContract {
 export interface IDataBridgeContract {
   getProfile(id: string): Promise<AccountProfile>;
   processMap(metadata: Record<string, string>): Promise<number>;
-  processProfileMap(map: { [key: string]: KAny }): Promise<Array<AccountProfile>>;
+  processProfileMap(map: Record<string, AccountProfile>): Promise<Array<AccountProfile>>;
   getProfilesList(): Promise<Array<AccountProfile>>;
   /** ISO 8601 Date string for native Date */
   getTimestamp(): Promise<KDate>;
@@ -95,8 +95,8 @@ export interface ITypedContract {
   sumInts(values: Array<number>): Promise<number>;
   uniqueCount(values: Array<string>): Promise<number>;
   arrayLength(values: Array<string>, extra: Array<number>): Promise<number>;
-  nested(matrix: Array<Array<number>>, lookup: { [key: string]: KAny }): Promise<string>;
-  keyed(byId: { [key: string]: KAny }): Promise<string>;
+  nested(matrix: Array<Array<number>>, lookup: Record<string, Array<AccountProfile>>): Promise<string>;
+  keyed(byId: Record<string, string>): Promise<string>;
   page(items: Array<User>): Promise<Page<User>>;
   echoPage(page: Page<string>): Promise<Page<string>>;
   greet(name?: string, punctuation?: string, times?: number): Promise<string>;

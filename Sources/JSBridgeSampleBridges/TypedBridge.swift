@@ -19,12 +19,9 @@ import JSBridgeCore
 
     /// `lookup` is `Map<String, List<AccountProfile>>` in Kotlin; its profiles are listed in the page's key order.
     @JSMethod @JSRunOn(.background)
-    nonisolated func nested(matrix: [[Double]], lookup: JSONObject) throws -> String {
+    nonisolated func nested(matrix: [[Double]], lookup: BridgeOrderedDictionary<String, [AccountProfile]>) -> String {
         let sum = matrix.joined().reduce(0, +)
-        let profiles = try OrderedMapArgument.decode(
-            lookup, as: [String: [AccountProfile]].self, name: "lookup", index: 1
-        )
-        .flatMap(\.value)
+        let profiles = lookup.values.joined()
         return Self.kotlinDoubleText(sum) + "|"
             + profiles.map { "\($0.userId):\($0.status.rawValue)" }.joined(separator: ", ")
     }
@@ -39,9 +36,8 @@ import JSBridgeCore
 
     /// `byId` is `Map<Int, String>` in Kotlin; entries are listed in the page's key order.
     @JSMethod
-    func keyed(byId: JSONObject) throws -> String {
-        try OrderedMapArgument.decode(byId, as: [Int32: String].self, name: "byId", index: 0)
-            .map { "\($0.key &+ 1)=\($0.value)" }
+    func keyed(byId: BridgeOrderedDictionary<Int32, String>) -> String {
+        byId.map { "\($0.key &+ 1)=\($0.value)" }
             .joined(separator: ", ")
     }
 
