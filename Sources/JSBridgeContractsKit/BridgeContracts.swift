@@ -4,7 +4,7 @@ import Foundation
 /// with (`native-bridge-contracts.d.ts`), the same file the Android build generates from Kotlin.
 public enum BridgeContracts {
     /// The library version written in the header; keep it equal to `BridgeConstants.libraryVersion`.
-    public static let version = "0.1.0"
+    public static let version = "0.2.1"
     /// The wire protocol version written in the header.
     public static let protocolVersion = 1
     /// The default name of the generated file.

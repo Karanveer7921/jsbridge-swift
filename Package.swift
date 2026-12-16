@@ -5,8 +5,7 @@ import CompilerPluginSupport
 import PackageDescription
 
 let package = Package(
-    // Package identity comes from the repository URL, not from this name. The final repository name is
-    // still open.
+    // Package identity comes from the repository URL (`jsbridge-swift`), not from this name.
     name: "JSBridge",
     platforms: [.iOS(.v18), .macOS(.v15), .visionOS(.v2)],  // only iOS/iPadOS are supported targets
     products: [

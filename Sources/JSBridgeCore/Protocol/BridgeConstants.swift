@@ -6,8 +6,10 @@ public enum BridgeConstants {
     public static let defaultBridgeName = "NativeBridge"
     /// Joins namespace and member: `user:greet`.
     public static let pathSeparator = ":"
-    /// This library's version, sent as `bridgeVersion` in the `init` reply. Informational only.
-    public static let libraryVersion = "0.1.0"
+    /// This library's version, sent as `bridgeVersion` in the `init` reply. Informational only, and separate from
+    /// `protocolVersion`: it follows the release tag and equals the Kotlin libraries' version while both hosts are
+    /// kept in step. Update it (and `BridgeContracts.version`) with every release.
+    public static let libraryVersion = "0.2.1"
     /// Session id answered when an `init` request carries none.
     public static let defaultSessionId = "sess-default"
     /// Maximum `{`/`[` nesting of an incoming message, counting the envelope object as level 1
