@@ -1,0 +1,4 @@
+{
+  "sources": ["Sources/JSBridgeSampleBridges"],
+  "output": "Tests/JSBridgeContractsTests/Fixtures/swift-sample-native-bridge-contracts.d.ts"
+}
