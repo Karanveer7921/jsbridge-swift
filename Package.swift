@@ -4,6 +4,14 @@
 import CompilerPluginSupport
 import PackageDescription
 
+/// The macros' own dependency, listed by every test target that uses the macros, directly or through `JSBridge`.
+///
+/// Xcode 26 links the macros into those test bundles but leaves out the package targets the macros depend on, so the
+/// bundles fail to link ("Undefined symbol: JSBridgeContractsRules…"). Fixed in Swift 6.4 (Xcode 27); remove this when
+/// Xcode 26 is no longer supported. Library users are not affected.
+/// https://github.com/swiftlang/swift-package-manager/pull/10128
+let macroTestSupport: Target.Dependency = "JSBridgeContractsRules"
+
 let package = Package(
     // Package identity comes from the repository URL (`jsbridge-swift`), not from this name.
     name: "JSBridge",
@@ -73,20 +81,21 @@ let package = Package(
         ),
         .testTarget(
             name: "JSBridgeCoreTests",
-            dependencies: ["JSBridgeCore", "JSBridgeSampleBridges"],
+            dependencies: ["JSBridgeCore", "JSBridgeSampleBridges", macroTestSupport],
             resources: [.copy("Vectors")]
         ),
         // Feeds the same requests to the Swift and the Kotlin JVM conformance servers and compares the replies
         // (macOS only: it starts both servers as processes).
         .testTarget(
             name: "JSBridgeConformanceTests",
-            dependencies: ["JSBridgeCore", "jsbridge-conformance-server"],
+            dependencies: ["JSBridgeCore", "jsbridge-conformance-server", macroTestSupport],
             resources: [.copy("Corpus")]
         ),
         .testTarget(
             name: "JSBridgeMacrosTests",
             dependencies: [
                 "JSBridgeMacros",
+                macroTestSupport,
                 // The generic support reports failures through a handler, so the tests use Swift Testing.
                 .product(name: "SwiftSyntaxMacrosGenericTestSupport", package: "swift-syntax"),
                 .product(name: "SwiftSyntaxMacroExpansion", package: "swift-syntax"),
@@ -104,7 +113,7 @@ let package = Package(
         .target(name: "PlacementTestSupport", dependencies: ["JSBridge"], path: "Tests/PlacementTestSupport"),
         .testTarget(
             name: "JSBridgePlacementMainActorTests",
-            dependencies: ["JSBridge", "PlacementTestSupport"],
+            dependencies: ["JSBridge", "PlacementTestSupport", macroTestSupport],
             // The settings of Xcode 26 app templates: MainActor by default plus approachable concurrency.
             swiftSettings: [
                 .defaultIsolation(MainActor.self),
@@ -114,14 +123,21 @@ let package = Package(
         ),
         .testTarget(
             name: "JSBridgePlacementNonisolatedTests",
-            dependencies: ["JSBridge", "PlacementTestSupport"],
+            dependencies: ["JSBridge", "PlacementTestSupport", macroTestSupport],
             swiftSettings: [.defaultIsolation(nil)]
         ),
         // Public, open and package bridge types declared in one module and registered from another, so the generated
         // adapters' access level is checked by a real compile.
         .target(name: "AccessLevelTestSupport", dependencies: ["JSBridge"], path: "Tests/AccessLevelTestSupport"),
-        .testTarget(name: "JSBridgeAccessLevelTests", dependencies: ["JSBridge", "AccessLevelTestSupport"]),
-        .testTarget(name: "JSBridgeWebKitTests", dependencies: ["JSBridge"], resources: [.copy("Web")]),
+        .testTarget(
+            name: "JSBridgeAccessLevelTests",
+            dependencies: ["JSBridge", "AccessLevelTestSupport", macroTestSupport]
+        ),
+        .testTarget(
+            name: "JSBridgeWebKitTests",
+            dependencies: ["JSBridge", macroTestSupport],
+            resources: [.copy("Web")]
+        ),
     ],
     swiftLanguageModes: [.v6]
 )

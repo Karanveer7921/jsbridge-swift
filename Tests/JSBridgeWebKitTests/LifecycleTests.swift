@@ -83,7 +83,7 @@ extension WebViewSuites {
                 harness.close()
             }
             let clock = ContinuousClock.now
-            while endpoint != nil || transport != nil || webView != nil, ContinuousClock.now - clock < .seconds(10) {
+            while endpoint != nil || transport != nil || webView != nil, ContinuousClock.now - clock < hangTimeout {
                 try await Task.sleep(for: .milliseconds(20))
             }
             #expect(endpoint == nil)
@@ -142,7 +142,7 @@ extension WebViewSuites {
             #expect(capacity == 1024)
 
             try await Self.startHeldCalls(harness, count: capacity + 1)
-            try await harness.waitUntil("one failure", timeout: .seconds(30)) {
+            try await harness.waitUntil("one failure") {
                 (try? await Self.outcomes(harness).count) == 1
             }
             let first = try #require(try await Self.outcomes(harness).first)
@@ -152,7 +152,7 @@ extension WebViewSuites {
             #expect(endpoint.pendingCount == capacity)
 
             harness.gate.open()
-            try await harness.waitUntil("all settled", timeout: .seconds(30)) {
+            try await harness.waitUntil("all settled") {
                 (try? await Self.outcomes(harness).count) == capacity + 1
             }
             let outcomes = try await Self.outcomes(harness)

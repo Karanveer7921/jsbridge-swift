@@ -10,6 +10,10 @@ import WebKit
     import UIKit
 #endif
 
+/// How long the tests wait for something that must happen. It only decides when a hang is reported, so it is generous:
+/// on a freshly booted CI simulator, starting WebKit's processes alone can take over 10 seconds.
+let hangTimeout: Duration = .seconds(60)
+
 struct HarnessError: Error, CustomStringConvertible {
     let description: String
 }
@@ -114,9 +118,8 @@ final class WebHarness: NSObject, WKNavigationDelegate {
         try await waitForDocument(url)
     }
 
-    /// Waits until the main frame shows `url` and its document has finished loading. The first load also starts
-    /// WebKit's processes, which can take over 10 seconds on a freshly booted CI simulator.
-    func waitForDocument(_ url: String, timeout: Duration = .seconds(30)) async throws {
+    /// Waits until the main frame shows `url` and its document has finished loading.
+    func waitForDocument(_ url: String, timeout: Duration = hangTimeout) async throws {
         try await waitUntil("document \(url)", timeout: timeout) { [weak self] in
             guard let self, let webView = self.webView, webView.url?.absoluteString == url, !webView.isLoading
             else { return false }
@@ -229,7 +232,7 @@ final class WebHarness: NSObject, WKNavigationDelegate {
 
     func waitUntil(
         _ what: String,
-        timeout: Duration = .seconds(10),
+        timeout: Duration = hangTimeout,
         _ condition: @MainActor () async -> Bool
     ) async throws {
         let deadline = ContinuousClock.now + timeout

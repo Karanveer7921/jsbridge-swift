@@ -45,9 +45,7 @@ jobs:
       - name: Select Xcode
         run: sudo xcode-select -s "/Applications/Xcode_${{ matrix.destination.xcode }}.app"
       - name: Test
-        run: >
-          xcodebuild test -scheme JSBridge-iOS-Tests
-          -destination "platform=iOS Simulator,name=${{ matrix.destination.name }},OS=${{ matrix.destination.os }}"
+        run: Scripts/test-ios.sh "${{ matrix.destination.name }}" "${{ matrix.destination.os }}"
 
   conformance:
     # The request-level differential: the corpus fed to the Kotlin JVM conformance server (the Kotlin host 0.2.1 with

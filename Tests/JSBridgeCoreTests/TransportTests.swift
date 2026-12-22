@@ -275,7 +275,7 @@ import Testing
 
 /// Waits (polling) until `condition` holds, failing after `timeout`.
 func waitUntil(
-    timeout: Duration = .seconds(10),
+    timeout: Duration = hangTimeout,
     sourceLocation: SourceLocation = #_sourceLocation,
     _ condition: @Sendable () -> Bool
 ) async throws {
