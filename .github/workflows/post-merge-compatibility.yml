@@ -1,0 +1,81 @@
+name: Post-merge compatibility
+
+# Slower checks on further toolchains, devices and the Kotlin host. They rarely fail when `ci.yml` passes, so they run
+# after a merge into `develop` or `main` instead of on every pull request. To check a branch before merging it, start
+# this workflow by hand (Actions > Post-merge compatibility > Run workflow).
+on:
+  push:
+    branches: [develop, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  host-xcode-26:
+    name: Build and test on macOS (Xcode 26.4)
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode
+        run: sudo xcode-select -s "/Applications/Xcode_26.4.app"
+      - name: Build
+        run: swift build
+      # The WebKit suite is skipped here: on this image its pages never finish loading. It runs on macOS with Xcode 27
+      # and on every iOS simulator.
+      - name: Test
+        run: swift test --skip JSBridgeWebKitTests
+      - name: Test (release)
+        run: swift test -c release -Xswiftc -enable-testing --skip JSBridgeWebKitTests
+
+  ipad:
+    # The same suites as the iPhone jobs in `ci.yml`; see there for how runner images and Xcode versions are chosen.
+    name: iOS suites on ${{ matrix.destination.name }} (iOS ${{ matrix.destination.os }})
+    runs-on: ${{ matrix.destination.runner }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        destination:
+          - { name: "iPad Pro 13-inch (M4)", os: "18.6", xcode: "26.3", runner: "macos-15" }
+          - { name: "iPad Pro 13-inch (M5)", os: "27.2", xcode: "27.2", runner: "xcode-27" }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode
+        run: sudo xcode-select -s "/Applications/Xcode_${{ matrix.destination.xcode }}.app"
+      - name: Test
+        run: >
+          xcodebuild test -scheme JSBridge-Package
+          -destination "platform=iOS Simulator,name=${{ matrix.destination.name }},OS=${{ matrix.destination.os }}"
+          -only-testing:JSBridgeWebKitTests
+          -only-testing:JSBridgeCoreTests
+          -only-testing:JSBridgePlacementMainActorTests
+          -only-testing:JSBridgePlacementNonisolatedTests
+
+  conformance:
+    # The request-level differential: the corpus fed to the Kotlin JVM conformance server (the Kotlin host 0.2.1 with
+    # its sample bridges) and to the Swift conformance server, replies compared. The JVM server distribution is not
+    # in this repository: set the repository variable JSBRIDGE_JVM_SERVER_URL to a download URL of
+    # jsbridge-jvm-conformance-server.zip to enable this job. Without Java, `swift test` still compares the Swift
+    # server with the Kotlin replies recorded in the corpus.
+    name: Cross-host differential (Kotlin JVM vs Swift)
+    if: ${{ vars.JSBRIDGE_JVM_SERVER_URL != '' }}
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode
+        run: sudo xcode-select -s "/Applications/Xcode_27.2.app"
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Download the JVM conformance server
+        run: |
+          curl --fail --location --silent --show-error "${{ vars.JSBRIDGE_JVM_SERVER_URL }}" --output "$RUNNER_TEMP/jvm-server.zip"
+          unzip -q "$RUNNER_TEMP/jvm-server.zip" -d "$RUNNER_TEMP/jvm-server"
+          echo "JSBRIDGE_JVM_SERVER=$(find "$RUNNER_TEMP/jvm-server" -name run-server.sh | head -n 1)" >> "$GITHUB_ENV"
+      - name: Differential
+        run: swift test --filter JSBridgeConformanceTests

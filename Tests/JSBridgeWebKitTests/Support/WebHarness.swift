@@ -114,8 +114,9 @@ final class WebHarness: NSObject, WKNavigationDelegate {
         try await waitForDocument(url)
     }
 
-    /// Waits until the main frame shows `url` and its document has finished loading.
-    func waitForDocument(_ url: String, timeout: Duration = .seconds(10)) async throws {
+    /// Waits until the main frame shows `url` and its document has finished loading. The first load also starts
+    /// WebKit's processes, which can take over 10 seconds on a freshly booted CI simulator.
+    func waitForDocument(_ url: String, timeout: Duration = .seconds(30)) async throws {
         try await waitUntil("document \(url)", timeout: timeout) { [weak self] in
             guard let self, let webView = self.webView, webView.url?.absoluteString == url, !webView.isLoading
             else { return false }
