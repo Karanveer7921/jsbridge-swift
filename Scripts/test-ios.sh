@@ -44,4 +44,15 @@ xcrun simctl boot "$udid" 2>/dev/null || true # already booted
 arguments=(-scheme JSBridge-iOS-Tests -destination "platform=iOS Simulator,id=$udid" ${options[@]+"${options[@]}"})
 xcodebuild build-for-testing "${arguments[@]}"
 xcrun simctl bootstatus "$udid" -b
+
+# The first web views on a new simulator can take minutes or lose a page load while WebKit starts for the first time.
+# CI simulators are always new, so run a few web view tests once and ignore the result. Every test runs for real below.
+echo "Warming up WebKit"
+if xcodebuild test-without-building "${arguments[@]}" \
+    -only-testing:JSBridgeWebKitTests/WebViewSuites/Acceptance >/dev/null 2>&1; then
+    echo "Warm-up finished"
+else
+    echo "Warm-up finished with failures (ignored: the same tests run again now)"
+fi
+
 xcodebuild test-without-building "${arguments[@]}"
