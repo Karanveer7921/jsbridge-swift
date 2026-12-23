@@ -50,7 +50,7 @@ final class MockEndpoint: BridgeEndpoint {
     /// The sent messages once at least `count` have been sent.
     ///
     /// - Throws: ``Timeout`` if fewer than `count` arrive within `timeout`.
-    func waitForSent(count: Int, timeout: Duration = .seconds(10)) async throws -> [String] {
+    func waitForSent(count: Int, timeout: Duration = hangTimeout) async throws -> [String] {
         let clock = ContinuousClock()
         let deadline = clock.now + timeout
         while true {
@@ -62,7 +62,7 @@ final class MockEndpoint: BridgeEndpoint {
     }
 
     /// The sent replies parsed and keyed by `id`.
-    func waitForReplies(count: Int, timeout: Duration = .seconds(10)) async throws -> [String: JSONValue] {
+    func waitForReplies(count: Int, timeout: Duration = hangTimeout) async throws -> [String: JSONValue] {
         var replies: [String: JSONValue] = [:]
         for message in try await waitForSent(count: count, timeout: timeout) {
             let reply = try JSONValue.parse(message)
@@ -77,6 +77,10 @@ final class MockEndpoint: BridgeEndpoint {
         var description: String { "expected \(expected) sent messages, got \(sent.count): \(sent)" }
     }
 }
+
+/// How long the tests wait for something that must happen. It only decides when a hang is reported, so it is generous:
+/// a busy CI machine can stall the whole test process for many seconds.
+let hangTimeout: Duration = .seconds(60)
 
 /// A wire request.
 func request(_ operation: String, id: String, payload: JSONValue) throws -> String {

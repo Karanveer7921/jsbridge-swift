@@ -6,8 +6,8 @@ import WebKit
 @testable import JSBridgeWebKit
 
 /// All suites that drive a real `WKWebView` run one test at a time: they share the main thread, and some measure
-/// its responsiveness.
-@MainActor @Suite(.serialized, .timeLimit(.minutes(2))) struct WebViewSuites {}
+/// its responsiveness. The time limit only catches hangs: a test of seconds has taken two minutes on a CI simulator.
+@MainActor @Suite(.serialized, .timeLimit(.minutes(5))) struct WebViewSuites {}
 
 /// End-to-end behaviour of the channel, with the real JS client in a real `WKWebView`.
 extension WebViewSuites {

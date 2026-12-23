@@ -82,12 +82,6 @@ public final class PlacementRecorder: Sendable {
     public let isDebugBuild = false
 #endif
 
-/// The recorder the bridges of both placement targets write to.
-public let placementRecorder = PlacementRecorder()
-
-/// Records where the calling member runs.
-public func recordPlacement(_ key: String) { placementRecorder.record(key) }
-
 /// Collects default-execution mismatch reports.
 public final class MismatchLog: Sendable {
     private let messages = Mutex<[String]>([])
